@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AiThreatModel — AI Threat Modeling</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#0a0e1a', surface: '#111827', surface2: '#1a2332',
+            border: '#1e293b', borderHover: '#334155',
+            accent: '#06b6d4', accentGlow: '#22d3ee',
+            critical: '#ef4444', high: '#f97316',
+            medium: '#eab308', low: '#22c55e',
+            muted: '#94a3b8', noise: '#64748b',
+            spoofing: '#a78bfa', tampering: '#f472b6',
+            repudiation: '#fb923c', disclosure: '#38bdf8',
+            dos: '#f87171', elevation: '#34d399',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    body {
+      background: #0a0e1a;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Glow effects */
+    .glow-border {
+      box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.1), inset 0 1px 0 rgba(6, 182, 212, 0.05);
+    }
+
+    .glow-accent {
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.15), 0 0 60px rgba(6, 182, 212, 0.05);
+    }
+
+    /* Grid pattern background */
+    .grid-bg {
+      background-image:
+        linear-gradient(rgba(6, 182, 212, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .finding-card {
+      transition: all 0.25s ease;
+    }
+
+    .finding-card:hover {
+      border-color: #334155;
+    }
+
+    .finding-card .card-body {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.5s ease;
+    }
+
+    .finding-card.open .card-body {
+      max-height: 5000px;
+    }
+
+    .finding-card .chevron {
+      transition: transform 0.25s ease;
+    }
+
+    .finding-card.open .chevron {
+      transform: rotate(180deg);
+    }
+
+    .fade-in {
+      animation: fadeIn 0.5s ease forwards;
+      opacity: 0;
+    }
+
+    @keyframes fadeIn {
+      to {
+        opacity: 1;
+      }
+    }
+
+    .pulse-bar {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    .progress-fill {
+      transition: width 0.6s ease;
+    }
+
+    pre,
+    code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #111827;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
+    }
+
+    .step-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      transition: all 0.3s;
+    }
+
+    .step-dot.active {
+      background: #06b6d4;
+      box-shadow: 0 0 12px #06b6d4;
+    }
+
+    .step-dot.done {
+      background: #06b6d4;
+    }
+
+    .step-dot.pending {
+      background: #1e293b;
+      border: 2px solid #475569;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    /* STRIDE category colors */
+    .stride-spoofing {
+      background: rgba(167, 139, 250, 0.15);
+      color: #a78bfa;
+      border: 1px solid rgba(167, 139, 250, 0.3);
+    }
+
+    .stride-tampering {
+      background: rgba(244, 114, 182, 0.15);
+      color: #f472b6;
+      border: 1px solid rgba(244, 114, 182, 0.3);
+    }
+
+    .stride-repudiation {
+      background: rgba(251, 146, 60, 0.15);
+      color: #fb923c;
+      border: 1px solid rgba(251, 146, 60, 0.3);
+    }
+
+    .stride-disclosure {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .stride-dos {
+      background: rgba(248, 113, 113, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.3);
+    }
+
+    .stride-elevation {
+      background: rgba(52, 211, 153, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    /* Mermaid custom dark theme */
+    .mermaid-container {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+      overflow-x: auto;
+    }
+
+    .mermaid-container svg {
+      max-width: 100%;
+    }
+
+    .lang-btn {
+      padding: 4px 12px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      color: #64748b;
+      background: transparent;
+      transition: color 0.15s, background 0.15s;
+      cursor: pointer;
+      border: none;
+    }
+
+    .lang-btn.active {
+      color: #06b6d4;
+      background: rgba(6, 182, 212, 0.1);
+    }
+
+    .lang-btn:hover:not(.active) {
+      color: #e2e8f0;
+    }
+
+    /* Severity badge styles */
+    .sev-critical {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .sev-high {
+      background: rgba(249, 115, 22, 0.15);
+      color: #f97316;
+      border: 1px solid rgba(249, 115, 22, 0.3);
+    }
+
+    .sev-medium {
+      background: rgba(234, 179, 8, 0.15);
+      color: #eab308;
+      border: 1px solid rgba(234, 179, 8, 0.3);
+    }
+
+    .sev-low {
+      background: rgba(34, 197, 94, 0.15);
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .attack-step {
+      position: relative;
+      padding-left: 28px;
+    }
+
+    .attack-step::before {
+      content: '';
+      position: absolute;
+      left: 9px;
+      top: 28px;
+      bottom: -8px;
+      width: 2px;
+      background: linear-gradient(to bottom, #1e293b, transparent);
+    }
+
+    .attack-step:last-child::before {
+      display: none;
+    }
+
+    .attack-step-dot {
+      position: absolute;
+      left: 0;
+      top: 6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #06b6d4;
+      background: #0a0e1a;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col grid-bg">
+
+  <!-- ── Header ───────────────────────────────────────────────────────────── -->
+  <header class="border-b border-border px-6 py-4 flex items-center gap-4 backdrop-blur-sm bg-bg/80 sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <div
+        class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/20 flex items-center justify-center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" />
+          <path d="M2 17l10 5 10-5" />
+          <path d="M2 12l10 5 10-5" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold text-white tracking-tight">AiThreatModel</h1>
+        <p class="text-xs text-muted font-mono">STRIDE Threat Modeling · Powered by AI</p>
+      </div>
+    </div>
+    <div class="ml-auto flex items-center gap-3">
+      <span class="tag" style="background:rgba(6,182,212,0.1);color:#06b6d4;border:1px solid rgba(6,182,212,0.2);">Code
+        Analysis</span>
+      <span class="tag"
+        style="background:rgba(251,146,60,0.1);color:#fb923c;border:1px solid rgba(251,146,60,0.2);">Claude</span>
+      <div class="flex items-center border border-border rounded-lg overflow-hidden ml-2">
+        <button class="lang-btn" data-lang="ru" onclick="switchLang('ru')">RU</button>
+        <div class="w-px h-4 bg-border"></div>
+        <button class="lang-btn" data-lang="en" onclick="switchLang('en')">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ─────────────────────────────────────────────────────────────── -->
+  <main class="flex-1 max-w-5xl mx-auto w-full px-6 py-10">
+
+    <!-- Scan Form -->
+    <section id="scan-form">
+      <div class="mb-8">
+        <h2 class="text-2xl font-bold text-white mb-2" data-i18n="scan.title"></h2>
+        <p class="text-muted text-sm" data-i18n="scan.subtitle"></p>
+      </div>
+
+      <div class="bg-surface border border-border rounded-xl p-6 space-y-4 glow-border">
+        <!-- URL #1 -->
+        <div>
+          <label class="block text-sm font-medium text-muted mb-2" data-i18n="scan.url1_label"></label>
+          <input id="github-url-1" type="url" placeholder="https://github.com/owner/backend"
+            class="w-full bg-bg border border-border rounded-lg px-4 py-3 text-white font-mono text-sm placeholder-noise focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition" />
+        </div>
+        <!-- URL #2 (optional) -->
+        <div>
+          <label class="block text-sm font-medium text-muted mb-2" data-i18n="scan.url2_label"></label>
+          <input id="github-url-2" type="url" placeholder="https://github.com/owner/frontend"
+            class="w-full bg-bg border border-border rounded-lg px-4 py-3 text-white font-mono text-sm placeholder-noise focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition" />
+        </div>
+        <!-- App description -->
+        <div>
+          <label class="block text-sm font-medium text-muted mb-2" data-i18n="scan.desc_label"></label>
+          <textarea id="app-desc" rows="2" data-i18n-placeholder="scan.desc_placeholder"
+            class="w-full bg-bg border border-border rounded-lg px-4 py-3 text-white text-sm placeholder-noise focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition resize-none"></textarea>
+        </div>
+        <!-- Scan button -->
+        <div class="pt-2">
+          <button id="scan-btn" onclick="startScan()"
+            class="w-full bg-accent hover:bg-accentGlow text-black font-bold py-3.5 px-6 rounded-lg transition text-sm flex items-center justify-center gap-2 glow-accent">
+            ⚡ Generate Threat Model
+          </button>
+          <p id="form-error" class="text-critical text-xs mt-2 hidden"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Progress -->
+    <section id="progress-section" class="hidden mt-8">
+      <div class="bg-surface border border-border rounded-xl p-6 glow-border">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="font-semibold text-white" data-i18n="progress.title"></h3>
+          <span id="progress-pct" class="text-accent font-mono text-sm">0%</span>
+        </div>
+        <div class="space-y-3 mb-6">
+          <div class="flex items-center gap-3">
+            <div class="step-dot pending" id="dot-cloning"></div>
+            <span class="text-sm text-muted" id="label-cloning" data-i18n="progress.clone"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="step-dot pending" id="dot-reading"></div>
+            <span class="text-sm text-muted" id="label-reading" data-i18n="progress.read"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="step-dot pending" id="dot-analyzing"></div>
+            <span class="text-sm text-muted" id="label-analyzing" data-i18n="progress.analyze"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="step-dot pending" id="dot-done"></div>
+            <span class="text-sm text-muted" id="label-done" data-i18n="progress.done"></span>
+          </div>
+        </div>
+        <div class="w-full bg-bg rounded-full h-2 overflow-hidden">
+          <div id="progress-bar" class="progress-fill bg-accent h-2 rounded-full pulse-bar" style="width:0%"></div>
+        </div>
+        <p id="progress-msg" class="text-muted text-xs mt-3 font-mono"></p>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results-section" class="hidden mt-8 space-y-6 fade-in">
+
+      <!-- Summary cards -->
+      <div class="grid grid-cols-4 gap-3">
+        <div class="bg-surface border border-border rounded-xl p-4 glow-border">
+          <div class="text-3xl font-bold text-critical" id="count-critical">0</div>
+          <div class="text-xs text-muted mt-1 uppercase tracking-wider">Critical</div>
+        </div>
+        <div class="bg-surface border border-border rounded-xl p-4 glow-border">
+          <div class="text-3xl font-bold text-high" id="count-high">0</div>
+          <div class="text-xs text-muted mt-1 uppercase tracking-wider">High</div>
+        </div>
+        <div class="bg-surface border border-border rounded-xl p-4 glow-border">
+          <div class="text-3xl font-bold text-medium" id="count-medium">0</div>
+          <div class="text-xs text-muted mt-1 uppercase tracking-wider">Medium</div>
+        </div>
+        <div class="bg-surface border border-border rounded-xl p-4 glow-border">
+          <div class="text-3xl font-bold text-low" id="count-low">0</div>
+          <div class="text-xs text-muted mt-1 uppercase tracking-wider">Low</div>
+        </div>
+      </div>
+
+      <!-- STRIDE breakdown -->
+      <div id="stride-section" class="bg-surface border border-border rounded-xl p-5 glow-border">
+        <h3 class="text-sm font-semibold text-muted uppercase tracking-wider mb-4" data-i18n="section.stride"></h3>
+        <div class="grid grid-cols-3 gap-3" id="stride-breakdown"></div>
+      </div>
+
+      <!-- Architecture overview -->
+      <div id="arch-section" class="bg-surface border border-border rounded-xl p-5 glow-border">
+        <h3 class="text-sm font-semibold text-muted uppercase tracking-wider mb-3" data-i18n="section.arch"></h3>
+        <div id="arch-text" class="text-sm text-slate-300 leading-relaxed whitespace-pre-line"></div>
+      </div>
+
+      <!-- Data Flow Diagram -->
+      <div id="diagram-section" class="bg-surface border border-border rounded-xl p-5 glow-border">
+        <h3 class="text-sm font-semibold text-muted uppercase tracking-wider mb-4" data-i18n="section.diagram"></h3>
+        <div class="mermaid-container">
+          <div id="mermaid-diagram"></div>
+        </div>
+      </div>
+
+      <!-- Threats list -->
+      <div>
+        <h3 class="text-sm font-semibold text-muted uppercase tracking-wider mb-4" data-i18n="section.threats"></h3>
+        <div id="threats-container" class="space-y-3"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <footer class="border-t border-border px-6 py-4 text-center text-xs text-noise font-mono">
+    Built with Code Analysis + Claude API · <span class="text-accent">AiThreatModel</span> by SWAGA SECURITY
+  </footer>
+
+  <script>
+    // ── Mermaid init ──────────────────────────────────────────────────────────
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: {
+        primaryColor: '#1e293b',
+        primaryTextColor: '#e2e8f0',
+        primaryBorderColor: '#334155',
+        lineColor: '#06b6d4',
+        secondaryColor: '#0f172a',
+        tertiaryColor: '#1a2332',
+        fontSize: '14px',
+      },
+      flowchart: { curve: 'basis', htmlLabels: true },
+      securityLevel: 'loose',
+    });
+
+    // ── i18n ──────────────────────────────────────────────────────────────────
+    const T = {
+      ru: {
+        'scan.title': 'Моделирование угроз',
+        'scan.subtitle': 'Вставьте URL 1–2 публичных GitHub-репозиториев для генерации модели угроз на базе ИИ.',
+        'scan.url1_label': '🔗 Репозиторий #1 (обязательно)',
+        'scan.url2_label': '🔗 Репозиторий #2 (опционально — фронтенд / бэкенд)',
+        'scan.desc_label': '📝 Описание приложения (опционально)',
+        'scan.desc_placeholder': 'Например: E-commerce платформа с микросервисной архитектурой...',
+        'scan.btn': '⚡ Сгенерировать модель угроз',
+        'scan.btn_scanning': '⏳ Анализ...',
+        'scan.err_empty': 'Введите хотя бы один URL GitHub-репозитория',
+        'scan.err_prefix': 'URL должен начинаться с https://github.com/',
+        'scan.err_network': 'Ошибка сети: ',
+        'progress.title': 'Моделирование угроз...',
+        'progress.clone': '📥 Клонирование репозиториев...',
+        'progress.read': '📖 Чтение и анализ исходного кода...',
+        'progress.analyze': '🧠 ИИ генерирует модель угроз...',
+        'progress.done': '✅ Готово!',
+        'section.stride': '📊 Разбивка по STRIDE',
+        'section.arch': '🏗️ Обзор архитектуры',
+        'section.diagram': '🗺️ Диаграмма потоков данных',
+        'section.threats': '🎯 Обнаруженные угрозы',
+        'card.scenario': '⚔️ Сценарий атаки',
+        'card.impact': '💥 Последствия',
+        'card.prereqs': '🔒 Предпосылки',
+        'card.controls': '🛡️ Существующие контроли',
+        'card.mitigations': '🛠️ Рекомендуемые меры',
+        'card.evidence': '📋 Доказательства',
+        'card.effort': '⏱️ Трудозатраты',
+        'card.likelihood': '📈 Вероятность',
+        'card.component': '📁 Компонент',
+        'card.entry': '🚪 Точка входа',
+        'card.dataflow': '🔀 Поток данных',
+      },
+      en: {
+        'scan.title': 'Threat Modeling',
+        'scan.subtitle': 'Paste 1–2 public GitHub repository URLs to generate an AI-powered threat model.',
+        'scan.url1_label': '🔗 Repository #1 (required)',
+        'scan.url2_label': '🔗 Repository #2 (optional — frontend / backend)',
+        'scan.desc_label': '📝 Application Description (optional)',
+        'scan.desc_placeholder': 'E.g.: E-commerce platform with microservice architecture...',
+        'scan.btn': '⚡ Generate Threat Model',
+        'scan.btn_scanning': '⏳ Analyzing...',
+        'scan.err_empty': 'Please enter at least one GitHub repository URL',
+        'scan.err_prefix': 'URL must start with https://github.com/',
+        'scan.err_network': 'Network error: ',
+        'progress.title': 'Threat Modeling in Progress...',
+        'progress.clone': '📥 Cloning repositories...',
+        'progress.read': '📖 Reading and analyzing source code...',
+        'progress.analyze': '🧠 AI generating threat model...',
+        'progress.done': '✅ Done!',
+        'section.stride': '📊 STRIDE Breakdown',
+        'section.arch': '🏗️ Architecture Overview',
+        'section.diagram': '🗺️ Data Flow Diagram',
+        'section.threats': '🎯 Identified Threats',
+        'card.scenario': '⚔️ Attack Scenario',
+        'card.impact': '💥 Impact',
+        'card.prereqs': '🔒 Prerequisites',
+        'card.controls': '🛡️ Existing Controls',
+        'card.mitigations': '🛠️ Recommended Mitigations',
+        'card.evidence': '📋 Evidence',
+        'card.effort': '⏱️ Effort to Fix',
+        'card.likelihood': '📈 Likelihood',
+        'card.component': '📁 Component',
+        'card.entry': '🚪 Entry Point',
+        'card.dataflow': '🔀 Data Flow',
+      },
+    };
+
+    let currentLang = localStorage.getItem('aitm-lang') || 'ru';
+
+    function t(key) { return T[currentLang]?.[key] || T['ru']?.[key] || key; }
+
+    function switchLang(lang) {
+      currentLang = lang;
+      localStorage.setItem('aitm-lang', lang);
+      document.documentElement.lang = lang;
+      document.querySelectorAll('.lang-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.lang === lang)
+      );
+      applyTranslations();
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        el.placeholder = t(el.dataset.i18nPlaceholder || el.dataset['i18nPlaceholder']);
+      });
+      const btn = document.getElementById('scan-btn');
+      if (btn && !btn.disabled) btn.innerHTML = t('scan.btn');
+    }
+
+    switchLang(currentLang);
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+    function escHtml(s) {
+      if (!s) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function strideClass(cat) {
+      const map = {
+        'Spoofing': 'stride-spoofing', 'Tampering': 'stride-tampering',
+        'Repudiation': 'stride-repudiation', 'Information Disclosure': 'stride-disclosure',
+        'Denial of Service': 'stride-dos', 'Elevation of Privilege': 'stride-elevation',
+      };
+      return map[cat] || 'stride-spoofing';
+    }
+
+    function sevClass(sev) {
+      return 'sev-' + (sev || 'medium').toLowerCase();
+    }
+
+    function sevColor(sev) {
+      const map = { CRITICAL: '#ef4444', HIGH: '#f97316', MEDIUM: '#eab308', LOW: '#22c55e' };
+      return map[sev] || '#eab308';
+    }
+
+    // ── Scan ──────────────────────────────────────────────────────────────────
+    async function startScan() {
+      const url1 = document.getElementById('github-url-1').value.trim();
+      const url2 = document.getElementById('github-url-2').value.trim();
+      const desc = document.getElementById('app-desc').value.trim();
+      const errEl = document.getElementById('form-error');
+
+      if (!url1) { showFormError(t('scan.err_empty')); return; }
+      if (!url1.startsWith('https://github.com/')) { showFormError(t('scan.err_prefix')); return; }
+      if (url2 && !url2.startsWith('https://github.com/')) { showFormError(t('scan.err_prefix')); return; }
+
+      errEl.classList.add('hidden');
+      setUiState('scanning');
+
+      const urls = [url1];
+      if (url2) urls.push(url2);
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ github_urls: urls, app_description: desc, language: currentLang }),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          showFormError(err.detail || 'Failed to start scan');
+          setUiState('idle');
+          return;
+        }
+        const data = await res.json();
+        listenForProgress(data.scan_id);
+      } catch (e) {
+        showFormError(t('scan.err_network') + e.message);
+        setUiState('idle');
+      }
+    }
+
+    function showFormError(msg) {
+      const el = document.getElementById('form-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setUiState('idle');
+    }
+
+    // ── SSE ───────────────────────────────────────────────────────────────────
+    let eventSource = null;
+
+    function listenForProgress(scanId) {
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource(`/api/scan/${scanId}`);
+      eventSource.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        updateProgress(data);
+        if (data.status === 'done' && data.result) {
+          eventSource.close();
+          renderResults(data.result);
+        } else if (data.status === 'error') {
+          eventSource.close();
+          showScanError(data.error || 'Unknown error');
+        }
+      };
+      eventSource.onerror = () => eventSource.close();
+    }
+
+    const STEP_ORDER = ['cloning', 'reading', 'analyzing', 'done'];
+
+    function updateProgress(data) {
+      const { status, progress, message } = data;
+      document.getElementById('progress-bar').style.width = progress + '%';
+      document.getElementById('progress-pct').textContent = progress + '%';
+      document.getElementById('progress-msg').textContent = message || '';
+      const idx = STEP_ORDER.indexOf(status);
+      STEP_ORDER.forEach((step, i) => {
+        const dot = document.getElementById('dot-' + step);
+        if (!dot) return;
+        dot.className = i < idx ? 'step-dot done' : i === idx ? 'step-dot active' : 'step-dot pending';
+      });
+      if (status === 'done') {
+        document.getElementById('progress-bar').classList.remove('pulse-bar');
+        document.getElementById('dot-done').className = 'step-dot done';
+      }
+    }
+
+    function showScanError(msg) {
+      setUiState('idle');
+      const el = document.getElementById('form-error');
+      el.textContent = '❌ ' + msg;
+      el.classList.remove('hidden');
+      document.getElementById('progress-section').classList.add('hidden');
+    }
+
+    function setUiState(state) {
+      const btn = document.getElementById('scan-btn');
+      const progress = document.getElementById('progress-section');
+      const results = document.getElementById('results-section');
+      if (state === 'scanning') {
+        btn.disabled = true;
+        btn.textContent = t('scan.btn_scanning');
+        btn.classList.remove('bg-accent', 'hover:bg-accentGlow', 'glow-accent');
+        btn.classList.add('bg-noise');
+        progress.classList.remove('hidden');
+        results.classList.add('hidden');
+        window.scrollTo({ top: progress.offsetTop - 20, behavior: 'smooth' });
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = t('scan.btn');
+        btn.classList.remove('bg-noise');
+        btn.classList.add('bg-accent', 'hover:bg-accentGlow', 'glow-accent');
+      }
+    }
+
+    // ── Render ─────────────────────────────────────────────────────────────────
+    function renderResults(report) {
+      const s = report.summary;
+      document.getElementById('count-critical').textContent = s.critical;
+      document.getElementById('count-high').textContent = s.high;
+      document.getElementById('count-medium').textContent = s.medium;
+      document.getElementById('count-low').textContent = s.low;
+
+      // STRIDE breakdown
+      const strideEl = document.getElementById('stride-breakdown');
+      strideEl.innerHTML = '';
+      const strideNames = {
+        'Spoofing': '🎭', 'Tampering': '✏️', 'Repudiation': '🔇',
+        'Information Disclosure': '👁️', 'Denial of Service': '💣', 'Elevation of Privilege': '⬆️'
+      };
+      for (const [cat, emoji] of Object.entries(strideNames)) {
+        const count = s.stride_breakdown?.[cat] || 0;
+        const el = document.createElement('div');
+        el.className = `tag ${strideClass(cat)} py-2 px-3 flex items-center gap-2`;
+        el.innerHTML = `<span>${emoji}</span><span class="flex-1">${escHtml(cat)}</span><span class="text-lg font-bold">${count}</span>`;
+        strideEl.appendChild(el);
+      }
+
+      // Architecture overview
+      document.getElementById('arch-text').textContent = report.architecture_overview || '';
+
+      // Mermaid diagram
+      const mermaidEl = document.getElementById('mermaid-diagram');
+      if (report.data_flow?.mermaid_code) {
+        mermaidEl.innerHTML = '';
+        const id = 'mermaid-' + Date.now();
+        try {
+          mermaid.render(id, report.data_flow.mermaid_code).then(({ svg }) => {
+            mermaidEl.innerHTML = svg;
+          }).catch(err => {
+            mermaidEl.innerHTML = `<pre class="text-xs text-muted">${escHtml(report.data_flow.mermaid_code)}</pre>`;
+          });
+        } catch (e) {
+          mermaidEl.innerHTML = `<pre class="text-xs text-muted">${escHtml(report.data_flow.mermaid_code)}</pre>`;
+        }
+      } else {
+        document.getElementById('diagram-section').classList.add('hidden');
+      }
+
+      // Threats
+      const container = document.getElementById('threats-container');
+      container.innerHTML = '';
+
+      const severityOrder = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+      const sorted = [...(report.threats || [])].sort((a, b) =>
+        severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity)
+      );
+
+      sorted.forEach(threat => container.appendChild(buildThreatCard(threat)));
+
+      if (!sorted.length) {
+        container.innerHTML = `
+          <div class="text-center py-16 text-muted">
+            <div class="text-4xl mb-4">✅</div>
+            <div class="text-lg font-semibold text-white">No threats identified</div>
+          </div>`;
+      }
+
+      document.getElementById('results-section').classList.remove('hidden');
+      setUiState('idle');
+      window.scrollTo({ top: document.getElementById('results-section').offsetTop - 20, behavior: 'smooth' });
+    }
+
+    function buildThreatCard(threat) {
+      const card = document.createElement('div');
+      card.className = 'finding-card bg-surface border border-border rounded-xl overflow-hidden glow-border';
+
+      const headerColor = sevColor(threat.severity);
+
+      card.innerHTML = `
+        <div class="p-4 cursor-pointer flex items-start gap-3" onclick="this.parentElement.classList.toggle('open')" style="border-left: 3px solid ${headerColor};">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span class="tag ${sevClass(threat.severity)}">${escHtml(threat.severity)}</span>
+              <span class="tag ${strideClass(threat.category)}">${escHtml(threat.category)}</span>
+              <span class="text-xs text-muted font-mono">${escHtml(threat.id)}</span>
+            </div>
+            <div class="text-white font-medium text-sm mt-1">${escHtml(threat.title)}</div>
+            ${threat.affected_component ? `<div class="text-xs text-muted font-mono mt-1">${escHtml(threat.affected_component)}</div>` : ''}
+          </div>
+          <svg class="chevron w-4 h-4 text-muted flex-shrink-0 mt-1" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6l4 4 4-4" stroke-linecap="round"/></svg>
+        </div>
+
+        <div class="card-body">
+          <div class="px-5 pb-5 space-y-4" style="border-left: 3px solid ${headerColor};">
+
+            <!-- Meta row -->
+            <div class="grid grid-cols-3 gap-3 text-xs">
+              ${threat.entry_point ? `<div><span class="text-muted">${t('card.entry')}</span><div class="text-white font-mono mt-0.5">${escHtml(threat.entry_point)}</div></div>` : ''}
+              ${threat.data_flow ? `<div><span class="text-muted">${t('card.dataflow')}</span><div class="text-white mt-0.5">${escHtml(threat.data_flow)}</div></div>` : ''}
+              <div><span class="text-muted">${t('card.likelihood')}</span><div class="text-white mt-0.5">${escHtml(threat.likelihood)}</div></div>
+            </div>
+
+            <!-- Attack scenario -->
+            ${threat.attack_scenario ? `
+              <div>
+                <h4 class="text-xs text-muted font-semibold uppercase tracking-wider mb-2">${t('card.scenario')}</h4>
+                <div class="bg-bg border border-border rounded-lg p-3 text-sm text-slate-300 leading-relaxed">${escHtml(threat.attack_scenario)}</div>
+              </div>` : ''}
+
+            <!-- Impact -->
+            ${threat.impact ? `
+              <div>
+                <h4 class="text-xs text-muted font-semibold uppercase tracking-wider mb-2">${t('card.impact')}</h4>
+                <div class="text-sm text-slate-300">${escHtml(threat.impact)}</div>
+              </div>` : ''}
+
+            <!-- Prerequisites -->
+            ${threat.prerequisites?.length ? `
+              <div>
+                <h4 class="text-xs text-muted font-semibold uppercase tracking-wider mb-2">${t('card.prereqs')}</h4>
+                <ul class="list-disc list-inside text-sm text-slate-300 space-y-1">
+                  ${threat.prerequisites.map(p => `<li>${escHtml(p)}</li>`).join('')}
+                </ul>
+              </div>` : ''}
+
+            <!-- Existing controls -->
+            ${threat.existing_controls?.length ? `
+              <div>
+                <h4 class="text-xs text-muted font-semibold uppercase tracking-wider mb-2">${t('card.controls')}</h4>
+                <div class="flex flex-wrap gap-2">
+                  ${threat.existing_controls.map(c => `<span class="tag" style="background:rgba(34,211,153,0.1);color:#34d399;border:1px solid rgba(34,211,153,0.2);">${escHtml(c)}</span>`).join('')}
+                </div>
+              </div>` : ''}
+
+            <!-- Recommended mitigations -->
+            ${threat.recommended_mitigations?.length ? `
+              <div>
+                <h4 class="text-xs text-muted font-semibold uppercase tracking-wider mb-2">${t('card.mitigations')}</h4>
+                <ul class="space-y-2 text-sm">
+                  ${threat.recommended_mitigations.map(m => `
+                    <li class="flex items-start gap-2">
+                      <span class="text-accent mt-0.5 flex-shrink-0">→</span>
+                      <span class="text-slate-300">${escHtml(m)}</span>
+                    </li>`).join('')}
+                </ul>
+              </div>` : ''}
+
+            <!-- Evidence -->
+            ${threat.evidence?.length ? `
+              <div>
+                <h4 class="text-xs text-muted font-semibold uppercase tracking-wider mb-2">${t('card.evidence')}</h4>
+                <div class="bg-bg border border-border rounded-lg p-3 space-y-1">
+                  ${threat.evidence.map(e => `<div class="text-xs font-mono text-muted">${escHtml(e)}</div>`).join('')}
+                </div>
+              </div>` : ''}
+
+            <!-- Effort -->
+            <div class="flex items-center gap-4 text-xs pt-2 border-t border-border">
+              <span class="text-muted">${t('card.effort')}: <span class="text-white font-mono">${escHtml(threat.effort_to_fix)}</span></span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+  </script>
+</body>
+
+</html>
